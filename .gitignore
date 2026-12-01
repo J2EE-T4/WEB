@@ -71,3 +71,7 @@ secrets.yml
 
 
 .env
+
+.local-demo/
+*.pem
+.env.demo
