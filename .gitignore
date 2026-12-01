@@ -78,3 +78,8 @@ secrets.yml
 .env.example
 .codex
 .codex/
+
+.local-demo/
+*.pem
+.env.demo
+.codex/
