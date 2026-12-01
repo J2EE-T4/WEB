@@ -77,3 +77,4 @@ secrets.yml
 .env.demo
 .env.example
 .codex
+.codex/
