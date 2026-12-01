@@ -75,3 +75,5 @@ secrets.yml
 .local-demo/
 *.pem
 .env.demo
+.env.example
+.codex
