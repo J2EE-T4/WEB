@@ -68,3 +68,6 @@ secrets.yml
 /shared/
 /backups/
 /.source-manifest.json
+
+
+.env
