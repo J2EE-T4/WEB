@@ -13,6 +13,7 @@ import java.time.*;
 import java.util.*;
 
 @Service @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CommentService {
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;

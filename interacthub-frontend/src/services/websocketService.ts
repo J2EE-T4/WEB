@@ -174,6 +174,13 @@ export const createWebSocketConnection = async (token: string): Promise<Client> 
   connectingPromise = new Promise<Client>((resolve, reject) => {
     let resolvedOnce = false;
     let hasConnectedBefore = false;
+    const connectionTimeout = setTimeout(() => {
+      if (!resolvedOnce) {
+        resolvedOnce = true;
+        connectingPromise = null;
+        reject(new Error("WebSocket connection timed out"));
+      }
+    }, 10000);
 
     const stompClient = new Client({
       webSocketFactory: () => new SockJS(WS_URL),
@@ -187,6 +194,7 @@ export const createWebSocketConnection = async (token: string): Promise<Client> 
         // Silence verbose STOMP frame logs
       },
       onConnect: () => {
+        clearTimeout(connectionTimeout);
         activeSubscriptions.clear();
         subscribeCoreQueues(stompClient);
         joinedConversations.forEach((convId) => subscribeConversationTopics(stompClient, convId));
@@ -212,6 +220,7 @@ export const createWebSocketConnection = async (token: string): Promise<Client> 
         notifyConnectionState(false);
       },
       onStompError: (frame) => {
+        clearTimeout(connectionTimeout);
         console.error("STOMP broker error:", frame.headers["message"]);
         if (!resolvedOnce) {
           resolvedOnce = true;

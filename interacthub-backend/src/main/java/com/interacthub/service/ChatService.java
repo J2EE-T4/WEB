@@ -22,6 +22,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@Transactional(readOnly = true)
 public class ChatService {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
@@ -127,6 +128,9 @@ public class ChatService {
         if (beforeMessageId != null && !beforeMessageId.isBlank()) {
             Message cursorMsg = messageRepository.findById(beforeMessageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message", "id", beforeMessageId));
+            if (!cursorMsg.getConversation().getId().equals(convId)) {
+                throw new BadRequestException("Message cursor belongs to another conversation");
+            }
             messages = messageRepository.findByConversationIdAndCreatedAtBeforeOrderByCreatedAtDesc(
                 convId, cursorMsg.getCreatedAt(), PageRequest.of(0, take)
             );
@@ -160,6 +164,9 @@ public class ChatService {
      */
     @Transactional
     public MessageDto sendMessage(String senderId, SendMessageRequest request) {
+        if (request.receiverId() == null || request.receiverId().isBlank() || senderId.equals(request.receiverId())) {
+            throw new BadRequestException("A different receiver is required");
+        }
         User sender = userRepository.findById(senderId).orElse(null);
         if (sender == null) return null;
 

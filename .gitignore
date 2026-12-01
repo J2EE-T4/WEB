@@ -62,3 +62,9 @@ application-local.properties
 application-local.yml
 secrets.yml
 *.env
+.env.*
+!.env.example
+.local-demo/
+/shared/
+/backups/
+/.source-manifest.json

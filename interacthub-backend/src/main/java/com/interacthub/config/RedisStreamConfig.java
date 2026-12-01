@@ -8,12 +8,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.stream.StreamListener;
 import org.springframework.data.redis.stream.StreamMessageListenerContainer;
 import org.springframework.data.redis.stream.Subscription;
+import org.springframework.data.domain.Range;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
@@ -43,6 +46,10 @@ public class RedisStreamConfig {
 
     private final NotificationService notificationService;
     private final StringRedisTemplate stringRedisTemplate;
+    private NotificationStreamListener listener;
+    // This deployment has one backend. A stable consumer also recovers pending
+    // deliveries after the container is recreated under a different hostname.
+    private static final String CONSUMER_NAME = "backend";
 
     /**
      * Khởi tạo consumer group nếu chưa tồn tại (tương đương EnsureConsumerGroupAsync trong .NET).
@@ -52,50 +59,63 @@ public class RedisStreamConfig {
             stringRedisTemplate.opsForStream().createGroup(streamKey, ReadOffset.from("0-0"), groupName);
             log.info("Redis stream consumer group '{}' created for stream '{}'", groupName, streamKey);
         } catch (Exception e) {
-            if (e.getMessage() != null && e.getMessage().contains("BUSYGROUP")) {
+            String cause = NestedExceptionUtils.getMostSpecificCause(e).getMessage();
+            if (cause != null && cause.contains("BUSYGROUP")) {
                 log.debug("Consumer group '{}' already exists for stream '{}'", groupName, streamKey);
             } else {
-                log.warn("Could not create consumer group: {}", e.getMessage());
+                throw new IllegalStateException("Could not initialize notification stream group", e);
             }
         }
     }
 
-    @Bean
+    @Bean(destroyMethod = "stop")
     public StreamMessageListenerContainer<String, MapRecord<String, String, String>> streamMessageListenerContainer(
-            RedisConnectionFactory connectionFactory) {
+            RedisConnectionFactory connectionFactory, ThreadPoolTaskExecutor notificationStreamExecutor) {
 
         // Đảm bảo stream + consumer group tồn tại
         ensureConsumerGroup();
 
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(4);
-        executor.setThreadNamePrefix("redis-stream-");
-        executor.initialize();
-
         StreamMessageListenerContainer.StreamMessageListenerContainerOptions<String, MapRecord<String, String, String>> options =
                 StreamMessageListenerContainer.StreamMessageListenerContainerOptions.builder()
                         .pollTimeout(Duration.ofMillis(1500))
-                        .executor(executor)
+                        .executor(notificationStreamExecutor)
                         .build();
 
         StreamMessageListenerContainer<String, MapRecord<String, String, String>> container =
                 StreamMessageListenerContainer.create(connectionFactory, options);
 
         // Consumer name = hostname để hỗ trợ scale horizontal (tương đương .NET MachineName)
-        String consumerName = getConsumerName();
+        String consumerName = CONSUMER_NAME;
 
         // Subscribe với consumer group
-        Subscription subscription = container.receive(
-                Consumer.from(groupName, consumerName),
-                StreamOffset.create(streamKey, ReadOffset.lastConsumed()),
-                new NotificationStreamListener(notificationService, stringRedisTemplate, streamKey, groupName)
-        );
+        listener = new NotificationStreamListener(notificationService, stringRedisTemplate, streamKey, groupName);
+        var request = StreamMessageListenerContainer.StreamReadRequest
+                .builder(StreamOffset.create(streamKey, ReadOffset.lastConsumed()))
+                .consumer(Consumer.from(groupName, consumerName))
+                .autoAcknowledge(false)
+                .cancelOnError(error -> false)
+                .build();
+        container.register(request, listener);
 
         container.start();
         log.info("Redis Stream listener started. Stream={}, Group={}, Consumer={}", streamKey, groupName, consumerName);
 
         return container;
+    }
+
+    @Scheduled(fixedDelay = 10000)
+    public void retryPendingNotifications() {
+        if (listener == null) return;
+        try {
+            var pending = stringRedisTemplate.opsForStream().pending(streamKey, groupName, Range.unbounded(), 20);
+            for (var entry : pending) {
+                var claimed = stringRedisTemplate.<String, String>opsForStream().claim(
+                        streamKey, groupName, CONSUMER_NAME, Duration.ofSeconds(30), entry.getId());
+                for (var record : claimed) listener.onMessage(record);
+            }
+        } catch (Exception e) {
+            log.warn("Pending notification retry unavailable: {}", e.getClass().getSimpleName());
+        }
     }
 
     private String getConsumerName() {
@@ -149,15 +169,13 @@ public class RedisStreamConfig {
                 }
 
                 String content = buildContent(type, senderId);
-                notificationService.createAndPushNotification(toUserId, senderId, type, postId, content);
+                notificationService.createStreamNotification(streamKey + ":" + message.getId(), toUserId, senderId, type, postId, content);
 
                 log.info("Stream processed notification {} for user {}", typeStr, toUserId);
+                ack(message);
 
             } catch (Exception ex) {
                 log.error("Error processing stream message {}", message.getId(), ex);
-            } finally {
-                // XACK — đưa message ra khỏi PEL (tương đương StreamAcknowledgeAsync trong .NET)
-                ack(message);
             }
         }
 

@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew InteractHub demo IP certificate and reload nginx
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/ubuntu/interacthub-demo/deploy/renew-certificate.sh

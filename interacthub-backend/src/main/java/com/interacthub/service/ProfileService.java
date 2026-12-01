@@ -16,6 +16,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ProfileService {
     private final UserRepository userRepository;
     private final PostRepository postRepository;

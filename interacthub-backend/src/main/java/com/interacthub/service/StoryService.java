@@ -17,6 +17,7 @@ import java.util.*;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class StoryService {
     private final StoryRepository storyRepository;
     private final UserRepository userRepository;

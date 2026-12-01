@@ -335,3 +335,59 @@ Kết quả kiểm thử lớp dịch vụ xác thực:
 - [ ] **Phase 4: Graph Database & Production Deployment**
   - Tích hợp **Spring Data Neo4j**: Quản lý đồ thị quan hệ bạn bè, thuật toán gợi ý bài viết (3-hop Cypher traversal).
   - Cấu hình Dockerfile đa tầng & Docker Compose (Spring Boot + PostgreSQL + Redis + Neo4j).
+
+## Demo 02/12/2026 — cấu hình Compose đang kiểm chứng
+
+Stack demo mới ở [compose.yml](compose.yml) gồm Nginx/React, Spring Boot, PostgreSQL và Redis; media vẫn qua Cloudinary. Không dùng Neo4j cho scope demo này. Compose hạ tầng cũ tại backend được giữ nguyên.
+
+**Trạng thái cập nhật 02/12:** Docker local đã dừng và volumes local được giữ. Đã triển khai lên EC2 theo phạm vi được cho phép sau đó; xem mục EC2 cuối trang và [kết quả kiểm chứng](PROJECT_AUDIT.md). Các lệnh ngay dưới đây mô tả cách chạy Compose cơ bản; bản EC2 dùng thêm `compose.ec2.yml`.
+
+Các lệnh dưới đây là hướng dẫn cho lần kiểm chứng tiếp theo, không tự tạo tài nguyên AWS:
+
+```sh
+# Từ root repo trên máy kiểm thử Linux có Python 3 và Docker Compose:
+python3 scripts/init-demo.py
+# Điền Cloudinary trong .env.demo qua kênh riêng; không in hoặc commit secrets.
+docker compose --env-file .env.demo -p interacthub-demo-20261202 config --quiet
+docker compose --env-file .env.demo -p interacthub-demo-20261202 up -d --build --wait
+node scripts/verify-demo.mjs
+# Sau khi xác minh lần đầu thành công, kiểm tra restart và dữ liệu:
+docker compose --env-file .env.demo -p interacthub-demo-20261202 restart
+docker compose --env-file .env.demo -p interacthub-demo-20261202 up -d --wait
+node scripts/verify-demo.mjs --restart-check
+# Dừng/gỡ container và network, giữ database:
+docker compose --env-file .env.demo -p interacthub-demo-20261202 down
+```
+
+`init-demo.py` tạo secrets ngẫu nhiên nếu `.env.demo` chưa tồn tại và không ghi đè file đã có. Ba biến ảnh thật cần điền là `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Web mặc định chỉ bind localhost cổng 18080; chưa cấu hình public access/TLS cho EC2.
+
+Script HTTP/STOMP cần Node 22+; script browser cần dependencies frontend và Chrome, có thể đặt đường dẫn qua `DEMO_CHROME`. Suite E2E cũ còn contract khác backend Java; kết quả kiểm chứng EC2 bên dưới dùng các script trong `scripts/`. Khi dùng lại dữ liệu, giữ đúng `.env.demo` và tên project để gắn lại các volume. Không chạy `down -v`, volume prune hoặc reset Docker Desktop để dọn demo.
+
+## EC2 demo đang chạy — cập nhật 02/12/2026
+
+Link: **https://18.143.88.206/**. HTTP chuyển sang HTTPS, certificate IP Let’s Encrypt được tin cậy, hiện hết hạn ngày 08/12/2026. Tự kiểm tra gia hạn hai lần/ngày bằng `interacthub-cert-renew.timer`; thử gia hạn bằng staging đã thành công và không thay certificate production.
+
+Server thực tế là Ubuntu **26.04.1**, khác thông tin 24.04 ban đầu. Thư mục triển khai: `/home/ubuntu/interacthub-demo`. Chỉ web mở cổng 80/443; DB/Redis/backend không publish cổng host. Cổng 18080 chỉ bind loopback. Không tạo tài nguyên AWS mới.
+
+Đã pass: 20 test Maven (có mock và H2), kiểm chứng HTTP/STOMP với PostgreSQL/Redis thật, 6 kiểm tra Chrome từ bên ngoài gồm login/feed/tạo bài/deep link/chat hai tài khoản/admin và không có lỗi JavaScript chưa bắt/HTTP 5xx ở các trang kiểm tra. Đã restart đầy đủ stack, số dòng các bảng nghiệp vụ không đổi, Redis canary còn nguyên; đọc lại profile/post/comment/like/friend/chat/notification và chat sau restart pass. Chưa kiểm chứng ảnh thật vì Cloudinary chưa được cấu hình.
+
+File `.local-demo/demo-access.json` trên máy local có hai tài khoản thường và admin để demo, chỉ lưu riêng và không commit. Không đưa mật khẩu/token vào issue hoặc log. Bạn cũng có thể đăng ký tài khoản mới trên giao diện.
+
+Các lệnh quản lý sau chạy **trên EC2**:
+
+```sh
+cd /home/ubuntu/interacthub-demo
+sudo bash deploy/demo-compose.sh ps
+DEMO_URL=https://18.143.88.206 node scripts/verify-demo.mjs
+sudo bash deploy/backup-demo.sh
+# Gián đoạn ngắn để kiểm tra restart; không xóa dữ liệu:
+sudo bash deploy/verify-restart.sh
+```
+
+Backup nằm trong `backups/<UTC timestamp>/`: `postgres.dump`, `redis.rdb`, `private-config.tar.gz`, TOC và checksum. Script đã chạy thực tế; dump PostgreSQL được đọc bằng `pg_restore --list`. Archive cấu hình chứa secrets/khóa certificate, phải giữ riêng; các file mode 600. Backup trên cùng EC2 chưa bảo vệ trước việc xóa ổ EBS, nên cần tải bản backup ra nơi lưu riêng trước khi hủy máy.
+
+Khôi phục phải thực hiện vào môi trường/database mới, kiểm tra backup trước; không dùng lệnh restore có tùy chọn xóa dữ liệu lên database đang demo. Redis snapshot cần mật khẩu/cấu hình khớp. Chưa thực hiện khôi phục đầy đủ vào một server mới.
+
+Sau buổi demo, **dừng container không dừng phí EC2**. Nếu cần giữ máy/dữ liệu, dùng EC2 Console → Instance state → Stop instance; EBS vẫn phát sinh phí lưu trữ. Nếu muốn kết thúc hoàn toàn, tải/kiểm tra backup rồi tự chọn Terminate instance và kiểm tra các EBS volume/snapshot còn giữ lại trước khi quyết định xóa. Task này không tự stop/terminate EC2, xóa volume hay tạo snapshot. Xem [AWS: stop/start](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-ec2-instance-stop-start-works.html), [AWS: kiểm tra tài nguyên còn tính phí](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/checklistforunwantedcharges.html).
+
+Public IP tự cấp có thể thay đổi sau Stop/Start; khi đó phải cập nhật origin/nginx và cấp lại chứng chỉ cho IP mới. Mục tiêu 5 USD là mục tiêu sử dụng, chưa phải giới hạn tự động; task chưa truy cập hóa đơn để xác nhận chi phí thực tế.

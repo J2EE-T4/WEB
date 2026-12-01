@@ -2,6 +2,8 @@ package com.interacthub.config;
 
 import com.interacthub.security.JwtTokenProvider;
 import com.interacthub.security.CustomUserDetailsService;
+import com.interacthub.security.StompAuthorizationInterceptor;
+import org.springframework.beans.factory.annotation.Value;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Configuration;
@@ -35,8 +37,10 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @Slf4j
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-    private final JwtTokenProvider jwtTokenProvider;
-    private final CustomUserDetailsService userDetailsService;
+    private final StompAuthorizationInterceptor authorizationInterceptor;
+
+    @Value("${app.allowed-origins:http://localhost:*,http://127.0.0.1:*}")
+    private String[] allowedOrigins;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
@@ -50,39 +54,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("*")
+                .setAllowedOriginPatterns(allowedOrigins)
                 .withSockJS(); // SockJS fallback cho browser cũ
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new ChannelInterceptor() {
-            @Override
-            public Message<?> preSend(Message<?> message, MessageChannel channel) {
-                StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-
-                if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())) {
-                    // Lấy JWT từ STOMP header "Authorization"
-                    String authHeader = accessor.getFirstNativeHeader("Authorization");
-                    if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                        String token = authHeader.substring(7);
-                        try {
-                            if (jwtTokenProvider.validateToken(token)) {
-                                String userId = jwtTokenProvider.getUserIdFromToken(token);
-                                UserDetails userDetails = userDetailsService.loadUserById(userId);
-                                UsernamePasswordAuthenticationToken auth =
-                                        new UsernamePasswordAuthenticationToken(
-                                                userDetails, null, userDetails.getAuthorities());
-                                accessor.setUser(auth);
-                                log.debug("WebSocket STOMP CONNECT authenticated for user {}", userId);
-                            }
-                        } catch (Exception e) {
-                            log.warn("WebSocket JWT authentication failed: {}", e.getMessage());
-                        }
-                    }
-                }
-                return message;
-            }
-        });
+        registration.interceptors(authorizationInterceptor);
     }
 }
