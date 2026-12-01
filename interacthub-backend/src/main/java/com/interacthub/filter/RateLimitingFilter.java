@@ -45,7 +45,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        if (!enabled || isExcludedPath(request.getRequestURI())) {
+        if (!enabled || "OPTIONS".equalsIgnoreCase(request.getMethod()) || isExcludedPath(request.getRequestURI())) {
             filterChain.doFilter(request, response);
             return;
         }
