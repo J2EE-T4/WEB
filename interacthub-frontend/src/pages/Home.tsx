@@ -10,7 +10,7 @@ import StoryViewer from '../components/Story/StoryViewer';
 import StoryBar from '../components/Story/StoryBar';
 import PostDetailModal from '../components/Post/PostDetailModal';
 import { useTheme } from '../context/ThemeContext';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 
 function Home() {
   const { theme } = useTheme();
@@ -24,6 +24,7 @@ function Home() {
   }>();
 
   const [filterTag, setFilterTag] = useState<string | null>(null);
+  const [searchKeyword, setSearchKeyword] = useState('');
   const { posts, loading: isLoading, error, refresh, hasMore, load } = useFeed(true, 10);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const { userStories, loading: storiesLoading } = useStories(20);
@@ -84,6 +85,32 @@ function Home() {
     <div className={`min-h-screen transition-colors duration-300 ${isDark ? 'bg-[#020617] text-white' : 'bg-gray-50 text-gray-900'}`}>
       <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-start justify-center gap-6 lg:gap-10 px-4 sm:px-6 md:px-8 lg:px-12 py-6">
         <main className="flex-1 w-full max-w-170 mx-auto flex flex-col gap-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = searchKeyword.trim();
+              navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
+            }}
+            className={`flex items-center gap-2 p-2 pl-4 rounded-2xl border shadow-sm transition-colors ${
+              isDark ? 'bg-[#0f172a] border-slate-800' : 'bg-white border-gray-200'
+            }`}
+          >
+            <Search size={18} className="text-gray-400 shrink-0" />
+            <input
+              type="text"
+              value={searchKeyword}
+              onChange={(e) => setSearchKeyword(e.target.value)}
+              placeholder="Tìm kiếm bạn bè hoặc bài viết..."
+              className="flex-1 bg-transparent outline-none text-sm"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition-all active:scale-95 shrink-0"
+            >
+              Tìm kiếm
+            </button>
+          </form>
+
           <PostCreated onPostCreated={handleNewPost} />
 
           <section className={`border transition-all duration-300 rounded-4xl p-2 overflow-hidden shadow-sm

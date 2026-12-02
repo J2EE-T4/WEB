@@ -8,7 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import type { IProfileResponseDto } from '../types/Profile';
 import type { IPost } from '../types/Post';
 import { getMyProfile, getUserProfile, getFollowers } from '../services/api/profileApi';
-import { getFeed } from '../services/api/postsApi';
+import { getUserPosts } from '../services/api/postsApi';
 
 const Profile = () => {
   const { theme } = useTheme();
@@ -32,8 +32,8 @@ const Profile = () => {
         const followerList = await getFollowers(currentProfile.id, 1, 10);
         setFollowers(followerList);
 
-        const feed = await getFeed(null, 30);
-        setUserPosts(feed.posts.filter(post => post.authorId === currentProfile.id).slice(0, 3));
+        const posts = await getUserPosts(currentProfile.id);
+        setUserPosts(posts);
       } catch (error) {
         console.error('Error loading profile:', error);
         setError(error instanceof Error ? error.message : 'Không tải được profile.');

@@ -5,7 +5,7 @@ import MobileNav from "../components/Navigation/MobileNav";
 import { useTheme } from "../context/ThemeContext";
 import { useChat } from "../context/ChatContext";
 import { useAuth } from "../hooks/useAuth";
-import { LayoutDashboard, Users, Bell, SquareUserRound, LogOut, Settings, Moon, UserRoundPen, ShieldAlert, MessageCircle } from "lucide-react";
+import { LayoutDashboard, Users, Bell, SquareUserRound, LogOut, Settings, Moon, UserRoundPen, ShieldAlert, MessageCircle, Search } from "lucide-react";
 
 const MainLayout: React.FC = () => {
   const { theme } = useTheme();
@@ -15,6 +15,7 @@ const MainLayout: React.FC = () => {
 
   const navItems = [
     { name: 'Dashboard', path: '/home', icon: LayoutDashboard },
+    { name: 'Search', path: '/search', icon: Search },
     { name: 'Notifications', path: '/notifications', icon: Bell },
     { name: 'Chat', path: '/chat', icon: MessageCircle, badge: totalUnread > 0 ? totalUnread : undefined },
     { name: 'Friends', path: '/friends', icon: Users },

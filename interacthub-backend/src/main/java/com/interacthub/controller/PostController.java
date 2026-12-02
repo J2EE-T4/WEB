@@ -63,4 +63,16 @@ public class PostController extends BaseController {
             @RequestParam(defaultValue = "10") int limit) {
         return ResponseEntity.ok(postService.getFeed(getCurrentUserId(), lastTimestamp, limit));
     }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<PostResponse>> search(
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "20") int limit) {
+        return ResponseEntity.ok(postService.searchPosts(getCurrentUserId(), q, limit));
+    }
+
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<List<PostResponse>> getByUser(@PathVariable String userId) {
+        return ResponseEntity.ok(postService.getUserPosts(userId, getCurrentUserId()));
+    }
 }

@@ -1,9 +1,20 @@
-﻿import { Camera, Edit3, UserCheck, UserPlus } from 'lucide-react';
-import { useRef, useState } from 'react';
+﻿import { Camera, Clock, Edit3, MessageCircle, UserCheck, UserMinus, UserPlus, UserX } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import EditProfileModal from './EditProfileModal/EditProfileModal';
 import type { IProfileResponseDto } from '../../types/Profile';
+import type { FriendshipStatusType } from '../../types/Friends';
 import { toggleFollow, uploadAvatar } from '../../services/api/profileApi';
+import {
+  acceptFriendRequest,
+  cancelFriendRequest,
+  getFriendshipStatus,
+  rejectFriendRequest,
+  sendFriendRequest,
+  unfriend,
+} from '../../services/api/friendsApi';
 import { useAuth } from '../../hooks/useAuth';
+import { useChat } from '../../context/ChatContext';
 
 interface Props {
   profile?: IProfileResponseDto | null;
@@ -11,15 +22,26 @@ interface Props {
 }
 
 const ProfileHeader = ({ profile, onProfileUpdated }: Props) => {
+  const navigate = useNavigate();
   const { user: authUser } = useAuth();
+  const { openChatWithUser } = useChat();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [busyFollow, setBusyFollow] = useState(false);
+  const [busyFriend, setBusyFriend] = useState(false);
   const [busyAvatar, setBusyAvatar] = useState(false);
+  const [friendStatus, setFriendStatus] = useState<FriendshipStatusType>('NONE');
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const avatarSrc = profile?.avatarUrl?.trim() ? profile.avatarUrl : undefined;
   const displayName = profile?.displayName || profile?.username || 'Tên của bạn';
   const isOwnProfile = !!profile && !!authUser?.id && profile.id === authUser.id;
+
+  useEffect(() => {
+    if (!profile || isOwnProfile) return;
+    getFriendshipStatus(profile.id)
+      .then((status) => setFriendStatus(status))
+      .catch(() => setFriendStatus('NONE'));
+  }, [profile, isOwnProfile]);
 
   const handleAvatarSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -49,6 +71,42 @@ const ProfileHeader = ({ profile, onProfileUpdated }: Props) => {
       // silent
     } finally {
       setBusyFollow(false);
+    }
+  };
+
+  const handleFriendAction = async (action: 'send' | 'cancel' | 'accept' | 'reject' | 'unfriend') => {
+    if (!profile || busyFriend) return;
+    setBusyFriend(true);
+    try {
+      if (action === 'send') {
+        await sendFriendRequest(profile.id);
+        setFriendStatus('REQUEST_SENT');
+      } else if (action === 'cancel') {
+        await cancelFriendRequest(profile.id);
+        setFriendStatus('NONE');
+      } else if (action === 'accept') {
+        await acceptFriendRequest(profile.id);
+        setFriendStatus('FRIEND');
+      } else if (action === 'reject') {
+        await rejectFriendRequest(profile.id);
+        setFriendStatus('NONE');
+      } else if (action === 'unfriend') {
+        await unfriend(profile.id);
+        setFriendStatus('NONE');
+      }
+    } finally {
+      setBusyFriend(false);
+    }
+  };
+
+  const handleOpenChat = async () => {
+    if (!profile || busyFriend) return;
+    setBusyFriend(true);
+    try {
+      const ok = await openChatWithUser(profile.id);
+      if (ok) navigate('/chat');
+    } finally {
+      setBusyFriend(false);
     }
   };
 
@@ -112,21 +170,93 @@ const ProfileHeader = ({ profile, onProfileUpdated }: Props) => {
             </p>
           </div>
 
-          <div className="mt-4 md:mt-0 w-full md:w-auto">
+          <div className="mt-4 md:mt-0 w-full md:w-auto flex flex-wrap gap-2 justify-center md:justify-end">
             {profile && !isOwnProfile ? (
-              <button
-                type="button"
-                disabled={busyFollow}
-                onClick={handleToggleFollow}
-                className={`w-full md:w-auto flex items-center justify-center space-x-2 px-6 py-2.5 rounded-xl font-bold transition active:scale-95 disabled:opacity-60 ${
-                  profile.following
-                    ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
-                }`}
-              >
-                {profile.following ? <UserCheck size={18} /> : <UserPlus size={18} />}
-                <span className="text-sm">{profile.following ? 'Đang theo dõi' : 'Theo dõi'}</span>
-              </button>
+              <>
+                {friendStatus === 'NONE' && (
+                  <button
+                    type="button"
+                    disabled={busyFriend}
+                    onClick={() => void handleFriendAction('send')}
+                    className="flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-700 transition active:scale-95 disabled:opacity-60 text-sm"
+                  >
+                    <UserPlus size={18} />
+                    <span>Kết bạn</span>
+                  </button>
+                )}
+
+                {friendStatus === 'REQUEST_SENT' && (
+                  <button
+                    type="button"
+                    disabled={busyFriend}
+                    onClick={() => void handleFriendAction('cancel')}
+                    className="flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold bg-gray-200 text-gray-800 hover:bg-gray-300 transition active:scale-95 disabled:opacity-60 text-sm"
+                  >
+                    <Clock size={18} />
+                    <span>Hủy lời mời</span>
+                  </button>
+                )}
+
+                {friendStatus === 'REQUEST_RECEIVED' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyFriend}
+                      onClick={() => void handleFriendAction('accept')}
+                      className="flex items-center space-x-2 px-4 py-2.5 rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-700 transition text-sm"
+                    >
+                      <UserCheck size={18} />
+                      <span>Chấp nhận</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyFriend}
+                      onClick={() => void handleFriendAction('reject')}
+                      className="flex items-center space-x-2 px-4 py-2.5 rounded-xl font-bold bg-gray-200 text-gray-700 hover:bg-gray-300 transition text-sm"
+                    >
+                      <UserX size={18} />
+                      <span>Từ chối</span>
+                    </button>
+                  </>
+                )}
+
+                {friendStatus === 'FRIEND' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyFriend}
+                      onClick={() => void handleOpenChat()}
+                      className="flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition active:scale-95 disabled:opacity-60 text-sm"
+                    >
+                      <MessageCircle size={18} />
+                      <span>Nhắn tin</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyFriend}
+                      onClick={() => void handleFriendAction('unfriend')}
+                      className="flex items-center space-x-2 px-4 py-2.5 rounded-xl font-bold bg-gray-200 text-gray-700 hover:bg-red-50 hover:text-red-600 transition text-sm"
+                    >
+                      <UserMinus size={18} />
+                      <span>Hủy kết bạn</span>
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  disabled={busyFollow}
+                  onClick={handleToggleFollow}
+                  className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-bold transition active:scale-95 disabled:opacity-60 text-sm ${
+                    profile.following
+                      ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
+                      : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                  }`}
+                >
+                  {profile.following ? <UserCheck size={18} /> : <UserPlus size={18} />}
+                  <span>{profile.following ? 'Đang theo dõi' : 'Theo dõi'}</span>
+                </button>
+              </>
             ) : (
               <button
                 type="button"

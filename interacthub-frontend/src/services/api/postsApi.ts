@@ -62,3 +62,17 @@ export async function reportPost(postId: string, reason: string) {
   const res = await api.post(`/post/${postId}/report`, { reason });
   return res.data;
 }
+
+export async function searchPosts(q: string, limit = 20): Promise<IPost[]> {
+  const trimmed = q.trim();
+  if (!trimmed) return [];
+  const res = await api.get<IPostResponseDto[]>('/post/search', {
+    params: { q: trimmed, limit },
+  });
+  return (res.data ?? []).map(mapPostDtoToIPost);
+}
+
+export async function getUserPosts(userId: string): Promise<IPost[]> {
+  const res = await api.get<IPostResponseDto[]>(`/post/user/${userId}`);
+  return (res.data ?? []).map(mapPostDtoToIPost);
+}

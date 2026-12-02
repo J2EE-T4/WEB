@@ -145,6 +145,26 @@ public class PostService {
         return new PagedResponse<>(data, nextCursor, hasMore);
     }
 
+    public List<PostResponse> searchPosts(String currentUserId, String query, int limit) {
+        String trimmed = query != null ? query.trim() : "";
+        if (trimmed.isEmpty()) {
+            return List.of();
+        }
+        Set<String> blacklistedIds = stringRedisTemplate.opsForSet().members(BLACKLISTED_POSTS_KEY);
+        Set<String> blacklist = blacklistedIds != null ? blacklistedIds : Set.of();
+
+        return postRepository.searchPosts(trimmed, PageRequest.of(0, limit)).stream()
+            .filter(p -> !blacklist.contains(p.getId()))
+            .map(p -> toPostResponse(p, currentUserId))
+            .toList();
+    }
+
+    public List<PostResponse> getUserPosts(String userId, String currentUserId) {
+        return postRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+            .map(p -> toPostResponse(p, currentUserId))
+            .toList();
+    }
+
     @Transactional
     public void deletePost(String postId, String userId) {
         Post post = postRepository.findById(postId).orElseThrow(() -> new ResourceNotFoundException("Post", "id", postId));

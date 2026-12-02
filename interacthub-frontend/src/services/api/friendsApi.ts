@@ -1,5 +1,5 @@
 import api from "./index";
-import type { IFriend } from "../../types/Friends";
+import type { FriendshipStatusType, IFriend, IUserSearchResult } from "../../types/Friends";
 
 interface BackendFriendDto {
   id: string;
@@ -56,14 +56,26 @@ export const getFriendRequests = async () => {
 
 export const getRequests = getFriendRequests;
 
-export const getSuggestions = async () => {
-  try {
-    const res = await api.get<BackendFriendDto[]>(`/friends/suggestions`);
-    return {
-      ...res,
-      data: (res.data ?? []).map((dto) => mapFriendDto(dto, "suggest")),
-    };
-  } catch {
-    return { data: [] as IFriend[] };
-  }
+export const getSuggestions = async (limit = 20) => {
+  const res = await api.get<BackendFriendDto[]>(`/friends/suggestions`, {
+    params: { limit },
+  });
+  return {
+    ...res,
+    data: (res.data ?? []).map((dto) => mapFriendDto(dto, "suggest")),
+  };
+};
+
+export const searchUsers = async (q: string, limit = 20): Promise<IUserSearchResult[]> => {
+  const trimmed = q.trim();
+  if (!trimmed) return [];
+  const res = await api.get<IUserSearchResult[]>(`/friends/search`, {
+    params: { q: trimmed, limit },
+  });
+  return res.data ?? [];
+};
+
+export const getFriendshipStatus = async (otherUserId: string): Promise<FriendshipStatusType> => {
+  const res = await api.get<{ status: FriendshipStatusType }>(`/friends/status/${otherUserId}`);
+  return res.data?.status ?? "NONE";
 };

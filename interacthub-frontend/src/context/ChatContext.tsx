@@ -15,7 +15,7 @@ import {
   type NewMessageSignalDto,
 } from "../services/websocketService";
 import { getStoredAuth } from "../services/authService";
-import { getConversations, getMessages, type ConversationDto, type MessageDto } from "../services/api/chatApi";
+import { getConversations, getMessages, getOrCreateConversation, type ConversationDto, type MessageDto } from "../services/api/chatApi";
 
 interface ChatContextType {
   conversations: ConversationDto[];
@@ -28,6 +28,7 @@ interface ChatContextType {
   totalUnread: number;
 
   openConversation: (conv: ConversationDto) => Promise<void>;
+  openChatWithUser: (otherUserId: string) => Promise<boolean>;
   closeConversation: () => Promise<void>;
   sendMessage: (content: string) => Promise<void>;
   loadMoreMessages: () => Promise<void>;
@@ -108,6 +109,18 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveConversation(null);
     setMessages([]);
   }, []);
+
+  const openChatWithUser = useCallback(async (otherUserId: string): Promise<boolean> => {
+    const conv = await getOrCreateConversation(otherUserId);
+    if (!conv) return false;
+
+    setConversations((prev) => {
+      if (prev.some((c) => c.idConversation === conv.idConversation)) return prev;
+      return [conv, ...prev];
+    });
+    await openConversation(conv);
+    return true;
+  }, [openConversation]);
 
   const sendMessage = useCallback(async (content: string) => {
     const conv = activeConvRef.current;
@@ -299,6 +312,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         typingUsers,
         totalUnread,
         openConversation,
+        openChatWithUser,
         closeConversation,
         sendMessage,
         loadMoreMessages,

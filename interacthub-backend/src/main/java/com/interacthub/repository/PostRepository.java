@@ -18,6 +18,15 @@ public interface PostRepository extends JpaRepository<Post, String> {
     @Query("SELECT p FROM Post p JOIN FETCH p.user WHERE p.createdAt < :cursor AND p.id NOT IN :blacklistedIds ORDER BY p.createdAt DESC")
     List<Post> findFeedPostsExcluding(@Param("cursor") LocalDateTime cursor, @Param("blacklistedIds") List<String> blacklistedIds, Pageable pageable);
 
+    @Query("""
+        SELECT p FROM Post p JOIN FETCH p.user
+        WHERE LOWER(p.content) LIKE LOWER(CONCAT('%', :query, '%'))
+           OR LOWER(p.user.username) LIKE LOWER(CONCAT('%', :query, '%'))
+           OR LOWER(COALESCE(p.user.displayName, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+        ORDER BY p.createdAt DESC
+        """)
+    List<Post> searchPosts(@Param("query") String query, Pageable pageable);
+
     List<Post> findByUserIdOrderByCreatedAtDesc(String userId);
     long countByUserId(String userId);
 }

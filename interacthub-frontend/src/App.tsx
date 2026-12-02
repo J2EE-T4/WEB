@@ -3,6 +3,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import { useEffect } from "react";
 import MainLayout from "./layouts/MainLayout";
 import { LoginPages, Home, Profile, Notifications, Friends, Moderation } from "./pages";
+import SearchPage from "./pages/Search";
 import ChatPage from "./pages/Chat";
 import FriendsList from "./pages/Friends/FriendsList";
 import FriendRequests from "./pages/Friends/FriendsRequest";
@@ -55,6 +56,7 @@ function AppContent() {
             <Route path="/friends/suggest" element={<PeopleYouMayKnow />} />
             <Route path="/edit" element={<EditAccount />} />
             <Route path="/chat" element={<ChatPage />} />
+            <Route path="/search" element={<SearchPage />} />
           </Route>
         </Route>
 

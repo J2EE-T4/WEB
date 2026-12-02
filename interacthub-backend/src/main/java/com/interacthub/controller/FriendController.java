@@ -2,12 +2,14 @@ package com.interacthub.controller;
 
 import com.interacthub.dto.common.ApiResponse;
 import com.interacthub.dto.friend.FriendDto;
+import com.interacthub.dto.friend.UserSearchResultDto;
 import com.interacthub.service.FriendService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/friends")
@@ -53,5 +55,22 @@ public class FriendController extends BaseController {
     @GetMapping("/requests")
     public ResponseEntity<List<FriendDto>> getRequests() {
         return ResponseEntity.ok(friendService.getPendingRequests(getCurrentUserId()));
+    }
+
+    @GetMapping("/suggestions")
+    public ResponseEntity<List<FriendDto>> getSuggestions(@RequestParam(defaultValue = "20") int limit) {
+        return ResponseEntity.ok(friendService.getSuggestions(getCurrentUserId(), limit));
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<UserSearchResultDto>> searchUsers(
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "20") int limit) {
+        return ResponseEntity.ok(friendService.searchUsers(getCurrentUserId(), q, limit));
+    }
+
+    @GetMapping("/status/{otherUserId}")
+    public ResponseEntity<Map<String, String>> getStatus(@PathVariable String otherUserId) {
+        return ResponseEntity.ok(Map.of("status", friendService.getFriendshipStatus(getCurrentUserId(), otherUserId)));
     }
 }

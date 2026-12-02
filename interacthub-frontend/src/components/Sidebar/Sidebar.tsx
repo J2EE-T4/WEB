@@ -1,6 +1,6 @@
 import Logo from '../Logo.tsx';
 import { Link } from 'react-router-dom';
-import { LayoutDashboard, Users, Bell, SquareUserRound, LogOut, Settings, Moon, UserRoundPen, ShieldAlert, MessageCircle } from "lucide-react";
+import { LayoutDashboard, Users, Bell, SquareUserRound, LogOut, Settings, Moon, UserRoundPen, ShieldAlert, MessageCircle, Search } from "lucide-react";
 import type { ISidebarItem } from '../../types/Sidebar';
 import SidebarItem from './SidebarItem';
 import { useTheme } from '../../context/ThemeContext';
@@ -15,6 +15,7 @@ const Sidebar = ({ onClick }: { onClick?: () => void }) => {
 
   const menuItems: ISidebarItem[] = [
     { name: 'Dashboard', path: '/home', icon: LayoutDashboard },
+    { name: 'Search', path: '/search', icon: Search },
     { name: 'Notifications', path: '/notifications', icon: Bell },
     { name: 'Chat', path: '/chat', icon: MessageCircle, badge: totalUnread > 0 ? totalUnread : undefined },
     { name: 'Friends', path: '/friends', icon: Users },

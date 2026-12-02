@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useChat } from "../../context/ChatContext";
 import { useTheme } from "../../context/ThemeContext";
 import { getFriends } from "../../services/api/friendsApi";
 import { getOrCreateConversation } from "../../services/api/chatApi";
 import type { IFriend } from "../../types/Friends";
-import { X, Search, Loader2, MessageCircle } from "lucide-react";
+import { X, Search, Loader2, MessageCircle, UserPlus } from "lucide-react";
 
 interface Props {
   onConversationStarted: () => void; // callback để đóng modal + chuyển sang chat
 }
 
 const NewChatModal: React.FC<Props> = ({ onConversationStarted }) => {
+  const navigate = useNavigate();
   const { openConversation } = useChat();
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -69,8 +71,20 @@ const NewChatModal: React.FC<Props> = ({ onConversationStarted }) => {
             <Loader2 size={20} className="animate-spin text-gray-400" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className={`text-center py-8 text-sm ${isDark ? "text-gray-500" : "text-gray-400"}`}>
-            {search ? "Không tìm thấy" : "Chưa có bạn bè nào"}
+          <div className={`text-center py-8 text-sm space-y-3 ${isDark ? "text-gray-500" : "text-gray-400"}`}>
+            <p>{search ? "Không tìm thấy bạn bè phù hợp" : "Chưa có bạn bè nào để nhắn tin"}</p>
+            {!search && (
+              <button
+                type="button"
+                onClick={() => {
+                  onConversationStarted();
+                  navigate("/friends");
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+              >
+                <UserPlus size={14} /> Tìm & kết bạn ngay
+              </button>
+            )}
           </div>
         ) : (
           filtered.map(friend => {
