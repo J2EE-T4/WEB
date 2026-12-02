@@ -28,6 +28,7 @@ services:
       timeout: 3s
       retries: 20
   backend:
+    image: ${BACKEND_IMAGE:-interacthub-backend:local}
     build:
       context: ./interacthub-backend
     restart: unless-stopped
@@ -61,6 +62,7 @@ services:
       start_period: 60s
     stop_grace_period: 30s
   web:
+    image: ${WEB_IMAGE:-interacthub-web:local}
     build:
       context: ./interacthub-frontend
     restart: unless-stopped
