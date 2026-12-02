@@ -123,11 +123,17 @@ jobs:
             git fetch "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" main
             git reset --hard FETCH_HEAD
 
-            export BACKEND_IMAGE="${{ needs.build-and-push.outputs.image_prefix }}/interacthub-backend:${{ needs.build-and-push.outputs.image_tag }}"
-            export WEB_IMAGE="${{ needs.build-and-push.outputs.image_prefix }}/interacthub-frontend:${{ needs.build-and-push.outputs.image_tag }}"
+            BACKEND_IMAGE="${{ needs.build-and-push.outputs.image_prefix }}/interacthub-backend:${{ needs.build-and-push.outputs.image_tag }}"
+            WEB_IMAGE="${{ needs.build-and-push.outputs.image_prefix }}/interacthub-frontend:${{ needs.build-and-push.outputs.image_tag }}"
 
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            bash deploy/demo-compose.sh pull backend web
-            bash deploy/demo-compose.sh up -d --no-build --wait
-            docker logout ghcr.io || true
-            docker image prune -f
+            DOCKER_PREFIX=""
+            if ! docker info >/dev/null 2>&1; then
+              DOCKER_PREFIX="sudo"
+              sudo usermod -aG docker "$USER" || true
+            fi
+
+            echo "${{ secrets.GITHUB_TOKEN }}" | $DOCKER_PREFIX docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            $DOCKER_PREFIX env BACKEND_IMAGE="$BACKEND_IMAGE" WEB_IMAGE="$WEB_IMAGE" bash deploy/demo-compose.sh pull backend web
+            $DOCKER_PREFIX env BACKEND_IMAGE="$BACKEND_IMAGE" WEB_IMAGE="$WEB_IMAGE" bash deploy/demo-compose.sh up -d --no-build --wait
+            $DOCKER_PREFIX docker logout ghcr.io || true
+            $DOCKER_PREFIX docker image prune -f
