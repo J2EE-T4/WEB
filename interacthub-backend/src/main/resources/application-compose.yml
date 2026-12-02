@@ -1,0 +1,19 @@
+spring:
+  config:
+    import: ""
+  jpa:
+    properties:
+      hibernate:
+        query:
+          fail_on_pagination_over_collection_fetch: true
+  data:
+    redis:
+      timeout: 10s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

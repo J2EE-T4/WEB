@@ -1,0 +1,12 @@
+*
+!pom.xml
+!src/
+!src/**
+# Keep generated files and private settings out even if nested under src.
+**/node_modules
+**/target
+**/.git
+**/.gradle
+**/.env
+**/.env.*
+**/*.log

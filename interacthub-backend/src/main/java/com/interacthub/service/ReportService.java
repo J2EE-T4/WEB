@@ -25,6 +25,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@Transactional(readOnly = true)
 public class ReportService {
 
     private static final String BLACKLISTED_POSTS_KEY = "blacklisted_posts";

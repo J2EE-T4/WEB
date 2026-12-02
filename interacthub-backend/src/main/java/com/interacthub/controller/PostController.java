@@ -3,6 +3,7 @@ package com.interacthub.controller;
 import com.interacthub.dto.common.*;
 import com.interacthub.dto.post.*;
 import com.interacthub.service.PostService;
+import com.interacthub.service.ReportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -18,6 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PostController extends BaseController {
     private final PostService postService;
+    private final ReportService reportService;
 
     @GetMapping("/{postId}")
     public ResponseEntity<PostDetailResponse> getById(@PathVariable String postId) {
@@ -51,7 +53,7 @@ public class PostController extends BaseController {
     public ResponseEntity<ApiResponse<String>> report(
             @PathVariable String postId,
             @Valid @RequestBody ReportPostRequest request) {
-        postService.reportPost(postId, getCurrentUserId(), request.reason());
+        reportService.reportPost(postId, request.reason(), getCurrentUserId());
         return ResponseEntity.ok(ApiResponse.ok("Post reported successfully", null));
     }
 

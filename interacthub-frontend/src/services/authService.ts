@@ -86,7 +86,9 @@ export async function saveAuth(data: AuthResponse): Promise<StoredAuth> {
   api.defaults.headers.common["Authorization"] = `Bearer ${normalized.token}`;
 
   try {
-    await createWebSocketConnection(normalized.token);
+    void createWebSocketConnection(normalized.token).catch(() => {
+      console.error("Không thể kết nối WebSocket; phiên HTTP vẫn hoạt động.");
+    });
   } catch (err) {
     console.error("Không thể kết nối WebSocket:", err);
   }
